@@ -1,0 +1,60 @@
+// src/race_tasks.cpp
+
+#include "race_tasks.hpp"
+#include <string>
+#include <random>
+#include <thread>
+
+using namespace std;
+
+const int ITERATIONS_PER_THREAD = 10000;
+
+static thread_local mt19937 rng{ random_device{}() };
+static thread_local uniform_int_distribution<int> dist(0, 127);
+
+void race_with_mutex(string& buffer, mutex& mtx) {
+    for (int i = 0; i < ITERATIONS_PER_THREAD; ++i) {
+        lock_guard<mutex> lock(mtx);
+        buffer += static_cast<char>(dist(rng));
+    }
+}
+
+void race_with_spinlock(string& buffer, SpinLock& lock) {
+    for (int i = 0; i < ITERATIONS_PER_THREAD; ++i) {
+        lock.lock();
+        buffer += static_cast<char>(dist(rng));
+        lock.unlock();
+    }
+}
+
+void race_with_monitor(string& buffer, Monitor& mon) {
+    for (int i = 0; i < ITERATIONS_PER_THREAD; ++i) {
+        mon.enter();
+        buffer += static_cast<char>(dist(rng));
+        mon.exit();
+    }
+}
+
+// Используем CountingSemaphore (можно задать начальное значение, например 1)
+void race_with_counting_semaphore(string& buffer, CountingSemaphore& sem) {
+    for (int i = 0; i < ITERATIONS_PER_THREAD; ++i) {
+        sem.acquire();
+        buffer += static_cast<char>(dist(rng));
+        sem.release();
+    }
+}
+
+void race_with_spinwait_mutex(string& buffer, SpinWaitMutex& mtx) {
+    for (int i = 0; i < ITERATIONS_PER_THREAD; ++i) {
+        mtx.lock();
+        buffer += static_cast<char>(dist(rng));
+        mtx.unlock();
+    }
+}
+
+// Barrier: только синхронизация, без общего буфера
+void race_with_barrier(Barrier& barrier, int iterations) {
+    for (int i = 0; i < iterations; ++i) {
+        barrier.arrive_and_wait();
+    }
+}
